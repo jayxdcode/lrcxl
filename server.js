@@ -15,7 +15,7 @@ try {
 }
 
 import { getCached, setCached } from './cache.js';
-import { callProviders, getProviderModels } from './lib/googleAI.mjs';
+import { callProviders, getProviderModels } from './lib/googleAI.js';
 import {
 	redis,
 	workerRedis,

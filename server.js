@@ -178,14 +178,20 @@ function cleanText(value) {
 	return value.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
 }
 
-function normalizeModelOutput(parsed) {
+function normalizeModelOutput(providerOutput) {
+	const { model, parsed, rawContent } = providerOutput;
 	const rom = typeof parsed?.rom === 'string'
 		? parsed.rom
 		: typeof parsed?.synced === 'string' ? parsed.synced : '';
 	const transl = typeof parsed?.transl === 'string'
 		? parsed.transl
 		: typeof parsed?.plain === 'string' ? parsed.plain : '';
-	if (!rom && !transl) throw new Error('Model response missing rom/transl fields');
+	if (!rom && !transl) {
+          console.warn(`\n\n[warn] An error is about to occur. Model used: ${model}`);
+          console.warn(`\n[warn] rawContent:\n`, JSON.stringify(rawContent, null, 2));
+          console.warn(`\n\n[warn] parsed content from the model:\n`, JSON.stringify(parsed, null, 2));
+          throw new Error('Model response missing rom/transl fields');
+        }
 	return { rom, transl };
 }
 
@@ -412,12 +418,12 @@ async function fetchCachedTranslationById(lrclibId) {
 
 async function translateWithModel({ title, artist, lrcText, humanTr }) {
 	const prompt     = buildPrompt({ title, artist, lrcText, humanTr });
-	const { parsed } = await callProviders({
+	const providerOutput = await callProviders({
 		prompt,
 		modelFallbackList: translationModels,
 		maxRetries:        Number(process.env.MODEL_MAX_RETRIES || 2),
 	});
-	return normalizeModelOutput(parsed);
+	return normalizeModelOutput(providerOutput); // pass the whole provider response for logging if error occurs
 }
 
 /**

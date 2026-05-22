@@ -1,4 +1,4 @@
-const serverConfig = {
+const instructions = {
 	defaultIns: `
 You are an LRC romanizer and translator.
 Your response must be a single valid JSON object with exactly two keys: "rom" and "transl". Each value is a string of properly formatted LRC lines. Output only the JSON object, no markdown or any extra formatting.
@@ -56,8 +56,8 @@ rom: [00:10.00]
 transl: [00:10.00]
 
 Expected output for rule number 3 cases:
-{"rom":"","transl":""}                                                                   --
+{"rom":"","transl":""}
 `.trim(),
 };
 
-export default serverConfig;
+export default instructions;

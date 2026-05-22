@@ -1,4 +1,5 @@
 import fetch from 'cross-fetch';
+import instructions from '../config/prompts.js'
 
 const DEBUG = !!process.env.DEBUG_RENDER_SERVER;
 
@@ -60,9 +61,12 @@ function sleep(ms) {
 	return new Promise(r => setTimeout(r, ms));
 }
 
-async function callModel({ model, apiKey, prompt, timeoutMs = 12000 }) {
+async function callModel({ model, apiKey, prompt, hasHumanTr, timeoutMs = 12000 }) {
 	const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${apiKey}`;
 	const body = {
+		systemInstruction: {
+			parts: [{ text: hasHumanTr ? instructions.humanTrIns : instructions.defaultIns }]
+		},
 		contents: [{ parts: [{ text: prompt }] }],
 		generationConfig: {
 			responseMimeType: 'application/json'

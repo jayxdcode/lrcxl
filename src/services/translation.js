@@ -1,8 +1,6 @@
 import { db } from '../db/client.js';
 import { getCached, setCached } from '../utils/cache.js';
-import { sha256, toIntId, normalizeBool, cleanText } from '../utils/helpers.js';
 import { callProviders, getProviderModels } from '../services/gemini.js';
-import serverConfig from '../config/prompts.js';
 
 const responseCacheTtlMs = Number(process.env.TRANSLATION_CACHE_TTL_MS || 15 * 60 * 1000);
 const TABLES = { plain: 'plain_results', synced: 'synced_results' };
@@ -17,22 +15,21 @@ export function normalizeModelOutput(providerOutput) {
 		: typeof parsed?.plain === 'string' ? parsed.plain : '';
 	if (!rom && !transl) {
 		console.warn(`\n\n[warn] An error is about to occur. Model used: ${model}`);
-		console.warn(`\n[warn] rawContent:\n`, JSON.stringify(rawContent, null, 2));
-		console.warn(`\n\n[warn] parsed content from the model:\n`, JSON.stringify(parsed, null, 2));
+		console.warn(`[warn] rawContent:\n`, JSON.stringify(rawContent, null, 2));
+		console.warn(`\n[warn] parsed content from the model:\n`, JSON.stringify(parsed, null, 2));
 		throw new Error('Model response missing rom/transl fields');
 	}
 	return { rom, transl };
 }
 
 export function buildPrompt({ title, artist, lrcText, humanTr }) {
-	const prefix = humanTr ? serverConfig.humanTrIns : serverConfig.defaultIns;
 	const parts  = [
 		`Title: ${title || ''}`,
 		`Artist: ${artist || ''}`,
 		`LRC:\n${lrcText}`,
 	];
 	if (humanTr) parts.push(`Translation:\n${humanTr}`);
-	return `${prefix}\n\n${parts.join('\n')}`;
+	return `${parts.join('\n')}`;
 }
 
 export function toApiResponse(lrclibId, row, syncedFlag) {
@@ -187,6 +184,7 @@ export async function translateWithModel({ title, artist, lrcText, humanTr }) {
 	const prompt     = buildPrompt({ title, artist, lrcText, humanTr });
 	const providerOutput = await callProviders({
 		prompt,
+		hasHumanTr: !!humanTr,
 		modelFallbackList: translationModels,
 		maxRetries:        Number(process.env.MODEL_MAX_RETRIES || 2),
 	});

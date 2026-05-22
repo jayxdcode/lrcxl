@@ -60,14 +60,44 @@ npm start
 
 The server will start on the configured port.
 
+<br>
+
 ## API Endpoints
 > All endpoints are rate limited to 10 requests per minute.
 > Go past it and you'll hit a `429`
 
 
+### Unauthenticated
+
+- **GET** `/api/cached/:lrclib_id` - Retrieve cached translations for a specific lyric ID
+- **GET** `/cached/:lrclib_id` - Just the same as `/api/cached/:lrclib_id`
+
+Expected output if cached:
+```
+HTTP 200
+
+{
+  lrclib_id: number,
+  isPlain:   boolean,
+  plain:     { rom: string, transl: string } | null,
+  isSynced:  boolean,
+  synced:    { rom: string, transl: string } | null,
+  cached: true
+}
+```
+
+Expected output if no cache found:
+```
+HTTP 400
+
+{
+  cached: false
+}
+```
+
 ### Authenticated
 > Either pass `Authentication: Bearer API_KEY` or `X-Api-Key: API_KEY`.
-> Requests with invalid or missing API Keys will receive a 403 or 401 respectively.
+> Requests with invalid or missing API keys will receive a 403 or 401 respectively.
 
 - **POST** `/api/translate`
   - Request body:
@@ -105,46 +135,45 @@ HTTP 200
 > If no cache hit has been found, the API worker will create a request for Google's Gemini API.
 > This would return a `202` (Accepted) alongside the following response.
 
-Expected response if a translation job was created succesfully:
+Expected response if a translation job was created successfully:
 ```
 HTTP 202
 
 {
-  job_id:     number,
+  job_id:     string,
   status:     string,
   stream_url: "/api/translate/jobs/[job_id]/stream",
   message:    "Translation job queued." | "Job already in progress.",
 }
 ```
 
-### Unauthenticated
+### SSE Endpoint
+- **GET** `/api/translate/jobs/:job_id/stream` - Server-Sent Events endpoint
+  - Opens an SSE connection to receive real-time job status updates
+  - Use this endpoint after receiving a `202` response from `/api/translate`
+  - The connection emits a single data event with the final job result, then closes
 
-- **GET** `/api/cached/:lrclib_id` - Retrieve cached translations for a specific lyric ID
-- **GET** `/cached/:lrclib_id` - Just the same as `/api/cached/:lrclib_id`
+  Event shapes:
+  ```json
+  { "status": "queued" | "processing", "job_id": "string" }
+  { "status": "done", "result": { "rom": "string", "transl": "string", ... } }
+  { "status": "failed", "error": "string" }
+  { "status": "timed_out" }
+  { "status": "not_found" }
+  ```
 
-Expected output if cached:
-```
-HTTP 200
-
-{
-  lrclib_id: number,
-  isPlain:   boolean,
-  plain:     { rom: string, transl: string } | null,
-  isSynced:  boolean,
-  synced:    { rom: string, transl: string } | null,
-  cached: true
-}
-```
-
-Expected output if no cache found:
-```
-HTTP 400
-
-{
-  cached: false
-}
-```
-
+  Example usage:
+  ```javascript
+  const eventSource = new EventSource('/api/translate/jobs/synced:abc123/stream');
+  eventSource.onmessage = (event) => {
+    const data = JSON.parse(event.data);
+    console.log('Job status:', data.status);
+    if (data.status === 'done') {
+      console.log('Translation result:', data.result);
+      eventSource.close();
+    }
+  };
+  ```
 
 ## Error Codes
 

@@ -51,13 +51,21 @@ cp .env.example .env
 Edit `.env` with your configuration:
 - LibSQL database credentials
 - Google AI API key
-
 ### Running the Server
 
 ```bash
 npm start
 ```
 
+### Running Tests
+
+```bash
+npm test
+```
+
+The project uses Vitest for unit and integration testing.
+
+<br>
 The server will start on the configured port.
 
 <br>

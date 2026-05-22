@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "lint": "eslint .",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "vitest run"
   },
   "author": "jayxdcode",
   "license": "ISC",
@@ -24,6 +24,8 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "eslint": "^10.4.0",
-    "globals": "^17.6.0"
+    "globals": "^17.6.0",
+    "supertest": "^7.2.2",
+    "vitest": "^4.1.7"
   }
 }

@@ -9,6 +9,7 @@ export function normalizeBool(v) {
 }
 
 export function toIntId(value) {
+	if (value === null || value === undefined || value === '') return null;
 	const n = Number(value);
 	return Number.isInteger(n) ? n : null;
 }

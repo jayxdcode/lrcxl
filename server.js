@@ -748,6 +748,7 @@ app.get('/api/translate/jobs/:job_id/stream', async (req, res) => {
 
 /**
  * GET /api/cached/:lrclib_id
+ * GET /cached/:lrclib_id
  *
  * Returns the cached translation when available.
  *

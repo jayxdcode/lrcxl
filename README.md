@@ -8,11 +8,11 @@ A JavaScript-based application for translation and romanization of lyrics from L
 
 ## Features
 
-- 🎵 **Lyric Management** - Store and retrieve song lyrics with rich metadata
-- 🌐 **Translation API** - Translate lyrics using AI-powered endpoints
-- 💾 **Intelligent Caching** - Normalized database schema for efficient storage and retrieval
-- 🔄 **Sync Support** - Handle both plain and synced lyric results
-- 🚀 **ESM Architecture** - Modern JavaScript module system
+- **Lyric Management** - Store and retrieve song lyrics with rich metadata
+- **Translation API** - Translate lyrics using AI-powered endpoints
+- **Intelligent Caching** - Normalized database schema for efficient storage and retrieval
+- **Sync Support** - Handle both plain and synced lyric results
+- **ESM Architecture** - Modern JavaScript module system
 
 ## Tech Stack
 
@@ -61,22 +61,110 @@ npm start
 The server will start on the configured port.
 
 ## API Endpoints
+> All endpoints are rate limited to 10 requests per minute.
+> Go past it and you'll hit a `429`
 
-### Translate Endpoint
+
+### Authenticated
+> Either pass `Authentication: Bearer API_KEY` or `X-Api-Key: API_KEY`.
+> Requests with invalid or missing API Keys will receive a 403 or 401 respectively.
+
 - **POST** `/api/translate`
-  - Request body: `{ lrclib_id: number, plain: boolean, lrcText : string, title: string, artist: string }`
+  - Request body:
+    ```json
+    {
+       "lrclib_id": number,
+       "synced": boolean,
+       "lrcText": "string",
+       "title": "string",
+       "artist": "string",
+       "humanTr": "string" (optional)
+    }
+    ```
   - Returns translated lyric content using AI processing
 
-### Cache Endpoints
+> **Note on Plain Lyrics**: The API does not automatically generate plain (untagged) lyrics from synced content. To get a plain translation, you must explicitly pass the `plainLyrics` text from LRCLib and set `synced: false`.
+
+> **Note on `humanTr`**: This field is optional. If provided, it should be a **full English translation** of the song. The AI will use this to accurately align the pre-existing translation with the provided LRC timestamps.
+
+> If the `lrclib_id` or `lrcText` (hashed then crossmatched) already exisis in the cache, it will return the value immediately.
+
+Expected response if a cache is available:
+```
+HTTP 200
+
+{
+  lrclib_id: number,
+  isPlain:   boolean,
+  plain:     { rom: string, transl: string } | null,
+  isSynced:  boolean,
+  synced:    { rom: string, transl: string } | null,
+}
+```
+
+> If no cache hit has been found, the API worker will create a request for Google's Gemini API.
+> This would return a `202` (Accepted) alongside the following response.
+
+Expected response if a translation job was created succesfully:
+```
+HTTP 202
+
+{
+  job_id:     number,
+  status:     string,
+  stream_url: "/api/translate/jobs/[job_id]/stream",
+  message:    "Translation job queued." | "Job already in progress.",
+}
+```
+
+### Unauthenticated
+
 - **GET** `/api/cached/:lrclib_id` - Retrieve cached translations for a specific lyric ID
-- **GET** `/cached/:lrclib_id` - Get cached content
+- **GET** `/cached/:lrclib_id` - Just the same as `/api/cached/:lrclib_id`
+
+Expected output if cached:
+```
+HTTP 200
+
+{
+  lrclib_id: number,
+  isPlain:   boolean,
+  plain:     { rom: string, transl: string } | null,
+  isSynced:  boolean,
+  synced:    { rom: string, transl: string } | null,
+  cached: true
+}
+```
+
+Expected output if no cache found:
+```
+HTTP 400
+
+{
+  cached: false
+}
+```
+
+
+## Error Codes
+
+The API uses standard HTTP status codes:
+
+- `400` - Bad Request (e.g., missing `lrcText`)
+- `401` - Unauthorized (API Key missing)
+- `403` - Forbidden (Invalid API Key)
+- `404` - Not Found (No cache available)
+- `429` - Too Many Requests (Rate limit reached)
+- `500` - Internal Server Error (Database or general error)
+- `503` - Service Unavailable (Redis/AI Provider issues)
+- `504` - Gateway Timeout (AI took too long)
 
 ## Database Schema
 
 The application uses a normalized database schema with the following main tables:
 - `translations` - Translated lyric content
 - `song_metadata` - Song information and details
-- `plain_results` - Unprocessed lyric results
+- `plain_results` - Plain (unsynced) lyric results
 - `synced_results` - Synchronized lyric data
 
 ## Recent Updates (v2.0.5)
